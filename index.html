@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Mini Assessment Dashboard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <section id="lock" class="lock">
+    <form id="lock-form" class="card">
+      <h1>Mini Assessment</h1>
+      <p class="muted">Results dashboard. Enter your access key.</p>
+      <input id="key" type="password" autocomplete="current-password" placeholder="Access key" required>
+      <label class="check"><input id="remember" type="checkbox" checked> Remember on this device</label>
+      <button class="primary" type="submit">Open dashboard</button>
+      <p id="lock-error" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <div id="app" hidden>
+    <header>
+      <div class="bar">
+        <div>
+          <h1>Mini Assessment</h1>
+          <p id="updated" class="muted"></p>
+        </div>
+        <div class="actions">
+          <button id="refresh" type="button">Refresh</button>
+          <button id="signout" type="button">Lock</button>
+        </div>
+      </div>
+      <div class="filters">
+        <select id="f-range" aria-label="Period">
+          <option value="all">All time</option>
+          <option value="1">Today</option>
+          <option value="7">Last 7 days</option>
+          <option value="30">Last 30 days</option>
+        </select>
+        <select id="f-source" aria-label="Source"></select>
+        <select id="f-campaign" aria-label="Campaign"></select>
+        <label class="check"><input id="f-test" type="checkbox"> Hide test rows</label>
+      </div>
+      <nav id="nav"></nav>
+    </header>
+    <p id="app-error" class="error" role="alert"></p>
+    <main id="view"></main>
+    <dialog id="detail"></dialog>
+    <div id="tip" role="tooltip" hidden></div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
