@@ -10,10 +10,12 @@ answers, report text or comments.
 |---|---|
 | `index.html`, `styles.css`, `app.js` | The dashboard |
 | `config.js` | Address of the Apps Script web app |
-| `apps-script/Dashboard.gs` | Read-only data endpoint, part of the logger's Apps Script project |
+| `apps-script/Dashboard.gs` | Read-only data endpoint: the `Code.gs` of its own Apps Script project |
 
 ## Apps Script setup
-1. Add `Dashboard.gs` to the project.
-2. In `Code.gs`, inside `doPost` after the body is parsed: `if (body.action === 'dashboard') return dashboardReply(body);`
-3. Deploy as its own web app deployment (execute as owner, access: anyone). Leave the logger's deployment as it is.
-4. After changing `Dashboard.gs`, edit that deployment and choose **New version**.
+Project "Mini Assessment Dashboard" (separate from the logger):
+https://script.google.com/home/projects/1nKxqsegJg4D2roDutKnoU_aLhlAx7zkOIpN5FFt1sxH7lObJVw684TGZ/edit
+
+1. Paste `apps-script/Dashboard.gs` into `Code.gs` and save.
+2. Deploy as a web app (execute as owner, access: anyone); put its address in `config.js`.
+3. After a change, edit that deployment and choose **New version**, so the address stays the same.

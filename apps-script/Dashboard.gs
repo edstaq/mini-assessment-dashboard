@@ -3,9 +3,28 @@
  * Anyone can call this, so only the columns listed below ever leave the sheet, plus the LAST 4 digits of a
  * booking's phone. Never add full numbers, names, ticket or evaluation IDs, answers, report text, comments,
  * notes or error details.
- * Lives in the same Apps Script project as the logger (Code.gs), which holds SPREADSHEET_ID and reply().
- * Code.gs sends requests with action "dashboard" here. Nothing in this file writes to the sheet.
+ * This is its own Apps Script project, used only by the dashboard. Nothing here writes to the sheet.
  */
+
+var SPREADSHEET_ID = '1-GcffFH0XPjoCB-xj_3US5DTiRvANd7GkBHpJnUoDO8';
+
+function doPost() {
+  try {
+    return dashboardReply();
+  } catch (error) {
+    console.error(error);
+    return reply('error', 'Could not read the sheet');
+  }
+}
+
+function doGet() {
+  return reply('online', 'Mini Assessment dashboard data is active.');
+}
+
+function reply(status, message) {
+  return ContentService.createTextOutput(JSON.stringify({ status: status, message: message }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
 
 var PUBLIC_COLUMNS = {
   JOINED: 'timestamp source campaign device',
