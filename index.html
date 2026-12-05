@@ -10,18 +10,7 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <section id="lock" class="lock">
-    <form id="lock-form" class="card">
-      <h1>Mini Assessment</h1>
-      <p class="muted">Results dashboard. Enter your access key.</p>
-      <input id="key" type="password" autocomplete="current-password" placeholder="Access key" required>
-      <label class="check"><input id="remember" type="checkbox" checked> Remember on this device</label>
-      <button class="primary" type="submit">Open dashboard</button>
-      <p id="lock-error" class="error" role="alert"></p>
-    </form>
-  </section>
-
-  <div id="app" hidden>
+  <div id="app">
     <header>
       <div class="bar">
         <div>
@@ -30,7 +19,6 @@
         </div>
         <div class="actions">
           <button id="refresh" type="button">Refresh</button>
-          <button id="signout" type="button">Lock</button>
         </div>
       </div>
       <div class="filters">
@@ -48,7 +36,6 @@
     </header>
     <p id="app-error" class="error" role="alert"></p>
     <main id="view"></main>
-    <dialog id="detail"></dialog>
     <div id="tip" role="tooltip" hidden></div>
   </div>
 

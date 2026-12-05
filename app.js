@@ -2,9 +2,7 @@
 // Sheet text comes from the public app, so it is only ever put on the page as plain text.
 (() => {
   const $ = (id) => document.getElementById(id);
-  const STORE = 'ma-dashboard-key';
   const VIEWS = ['Overview', 'Bookings', 'Assessments', 'Feedback', 'Health'];
-  let key = localStorage.getItem(STORE) || '';
   let data = null;
   let view = 'Overview';
 
@@ -26,36 +24,15 @@
   /* ---------- loading ---------- */
 
   async function load() {
-    // POST keeps the key out of the address; text/plain avoids a CORS pre-check
+    // text/plain avoids a CORS pre-check
     const response = await fetch(window.DASHBOARD_API, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'dashboard', key }),
+      body: JSON.stringify({ action: 'dashboard' }),
     });
     const result = await response.json();
     if (result.status !== 'success') throw new Error(result.message || 'Could not load');
     data = result;
-  }
-
-  async function open(remember) {
-    const button = $('lock-form').querySelector('button');
-    button.disabled = true;
-    button.textContent = 'Opening…';
-    $('lock-error').textContent = '';
-    try {
-      await load();
-      if (remember) localStorage.setItem(STORE, key);
-      $('lock').hidden = true;
-      $('app').hidden = false;
-      fillFilters();
-      render();
-    } catch (error) {
-      if (error.message === 'Wrong key') localStorage.removeItem(STORE);
-      $('lock-error').textContent = error.message === 'Wrong key' ? 'Wrong key.' : 'Could not reach the sheet. Try again.';
-    } finally {
-      button.disabled = false;
-      button.textContent = 'Open dashboard';
-    }
   }
 
   async function refresh() {
@@ -66,7 +43,8 @@
       fillFilters();
       render();
     } catch (error) {
-      $('app-error').textContent = 'Refresh failed. The figures shown are from the last successful load.';
+      if (!data) $('updated').textContent = '';
+      $('app-error').textContent = data ? 'Refresh failed. The figures shown are from the last successful load.' : 'Could not reach the sheet. Tap Refresh to try again.';
     } finally {
       $('refresh').disabled = false;
     }
@@ -76,7 +54,7 @@
 
   const rows = (tab) => (data.tabs[tab] || []);
   const when = (r) => r.timestamp || r.created_at || r.submitted_at || '';
-  const isTest = (r) => /test/i.test(`${r.source || ''} ${r.campaign || ''}`) || /^0+$|^910+$/.test(String(r.phone || ''));
+  const isTest = (r) => /test/i.test(`${r.source || ''} ${r.campaign || ''}`);
 
   function fillFilters() {
     for (const [id, field, label] of [['f-source', 'source', 'All sources'], ['f-campaign', 'campaign', 'All campaigns']]) {
@@ -86,14 +64,6 @@
       select.replaceChildren(el('option', { value: '' }, label), ...values.map((v) => el('option', { value: v }, v)));
       select.value = values.includes(chosen) ? chosen : '';
     }
-  }
-
-  // source and campaign of a visit, for tabs that do not carry them
-  function tagsById() {
-    const map = new Map();
-    for (const tab of ['LEADS', 'ASSESSMENTS', 'JOINED'])
-      for (const r of rows(tab)) if (r.source || r.campaign) map.set(r.evaluation_id, { source: r.source, campaign: r.campaign, phone: r.phone });
-    return map;
   }
 
   function filtered() {
@@ -108,15 +78,13 @@
     const source = $('f-source').value;
     const campaign = $('f-campaign').value;
     const hideTest = $('f-test').checked;
-    const tags = tagsById();
     const out = {};
     for (const tab of Object.keys(data.tabs)) {
       out[tab] = rows(tab).filter((r) => {
-        const own = ['JOINED', 'ASSESSMENTS', 'LEADS'].includes(tab) ? r : tags.get(r.evaluation_id) || {};
         if (from && String(when(r)).slice(0, 10) < from) return false;
-        if (source && String(own.source) !== source) return false;
-        if (campaign && String(own.campaign) !== campaign) return false;
-        if (hideTest && (isTest(own) || isTest(r))) return false;
+        if (source && String(r.source) !== source) return false;
+        if (campaign && String(r.campaign) !== campaign) return false;
+        if (hideTest && isTest(r)) return false;
         return true;
       });
     }
@@ -238,32 +206,19 @@
     },
 
     Bookings(f) {
-      if (!f.LEADS.length) return [card('', empty('No bookings in this period.'))];
-      return newest(f.LEADS).map((lead) => {
-        let number = String(lead.phone || '').replace(/\D/g, '');
-        if (number.length === 10) number = `91${number}`;
-        const facts = [lead.grade, lead.syllabus, lead.respondent_role, lead.language].filter(Boolean).join(' · ');
-        return el('article', { class: 'card item' },
-          el('div', { class: 'top' }, el('span', { class: 'phone' }, number ? `+${number}` : 'No number'), el('span', { class: 'badge' }, lead.call_status || 'New')),
-          el('div', {}, facts),
-          lead.focus_areas && el('div', {}, `Focus: ${lead.focus_areas}`),
-          lead.preferred_time && el('div', {}, `Preferred time: ${lead.preferred_time}`),
-          el('div', { class: 'muted' }, `${date(lead.submitted_at)} · ${lead.source || 'direct'} / ${lead.campaign || 'none'} · ${lead.ticket_id || ''}`),
-          ['contact_name', 'assigned_to', 'call_date', 'next_follow_up', 'notes'].filter((k) => lead[k]).map((k) => el('div', { class: 'muted' }, `${k.replace(/_/g, ' ')}: ${k.includes('date') || k.includes('follow') ? date(lead[k]) : lead[k]}`)),
-          el('div', { class: 'row' },
-            number && el('a', { class: 'btn', href: `tel:+${number}` }, 'Call'),
-            number && el('a', { class: 'btn wa', href: `https://wa.me/${number}`, target: '_blank', rel: 'noopener noreferrer' }, 'WhatsApp'),
-            el('button', { type: 'button', onclick: () => detail(lead.evaluation_id) }, 'Answers and report')));
-      });
+      const note = card('', empty('This page is open to anyone with the link, so phone numbers are not shown. See them in the LEADS tab of the Google Sheet.'));
+      if (!f.LEADS.length) return [note, card('', empty('No bookings in this period.'))];
+      return [note, ...newest(f.LEADS).map((lead) => el('article', { class: 'card item' },
+        el('div', { class: 'top' }, el('strong', {}, [lead.grade, lead.syllabus, lead.respondent_role].filter(Boolean).join(' · ') || 'Booking'), el('span', { class: 'badge' }, lead.call_status || 'New')),
+        el('div', { class: 'muted' }, [date(lead.submitted_at), `${lead.source || 'direct'} / ${lead.campaign || 'none'}`, lead.language].filter(Boolean).join(' · '))))];
     },
 
     Assessments(f) {
       if (!f.ASSESSMENTS.length) return [card('', empty('No assessments in this period.'))];
       return newest(f.ASSESSMENTS).slice(0, 200).map((a) => el('article', { class: 'card item' },
-        el('div', { class: 'top' }, el('strong', {}, [a.grade, a.syllabus, a.respondent_role].filter(Boolean).join(' · ') || a.evaluation_id), el('span', { class: 'badge' }, a.status || 'Started')),
+        el('div', { class: 'top' }, el('strong', {}, [a.grade, a.syllabus, a.respondent_role].filter(Boolean).join(' · ') || 'Assessment'), el('span', { class: 'badge' }, a.status || 'Started')),
         a.focus_areas && el('div', {}, `Focus: ${a.focus_areas}`),
-        el('div', { class: 'muted' }, `${date(a.created_at)} · ${a.source || 'direct'} / ${a.campaign || 'none'} · ${a.questions_answered || 0} answers`),
-        el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => detail(a.evaluation_id) }, 'Answers and report'))));
+        el('div', { class: 'muted' }, `${date(a.created_at)} · ${a.source || 'direct'} / ${a.campaign || 'none'} · ${a.questions_answered || 0} answers`)));
     },
 
     Feedback(f) {
@@ -271,12 +226,8 @@
       const average = rated.length ? (rated.reduce((a, b) => a + b, 0) / rated.length).toFixed(1) : '–';
       return [
         el('div', { class: 'tiles' }, tile('Feedback received', f.FEEDBACK.length, 'entries'), tile('Average rating', average, `from ${rated.length} ratings`)),
-        f.FEEDBACK.length ? [...f.FEEDBACK].reverse().map((r) => el('article', { class: 'card item' },
-          el('div', { class: 'top' }, el('strong', {}, r.rating ? `Rating ${r.rating}` : 'Comment'), el('span', { class: 'muted' }, date(r.timestamp))),
-          r.comment && el('div', {}, r.comment),
-          r.tags && el('div', {}, r.tags),
-          el('div', { class: 'muted' }, r.source || ''),
-          el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => detail(r.evaluation_id) }, 'Answers and report')))) : card('', empty('No feedback in this period.')),
+        card('Ratings given', bars(tally(f.FEEDBACK, (r) => (r.rating ? `Rating ${r.rating}` : '')))),
+        card('', empty('Written comments stay in the FEEDBACK tab of the Google Sheet.')),
       ];
     },
 
@@ -285,42 +236,12 @@
         el('div', { class: 'grid' },
           card('What visitors tapped', bars(tally(f.EVENTS, (r) => r.event, 14))),
           card('AI problems by type', bars(tally(f.AI_ERRORS, (r) => r.error_type)))),
-        card('Latest AI problems', f.AI_ERRORS.length ? el('dl', {}, [...f.AI_ERRORS].reverse().slice(0, 30).map((r) => el('div', {},
-          el('dt', {}, `${date(r.timestamp)} · ${r.step || ''} · ${r.model || ''} · ${r.error_type || ''}`),
-          el('dd', {}, String(r.error_detail || '').slice(0, 240))))) : empty('No AI problems in this period.')),
+        card('Latest AI problems', f.AI_ERRORS.length ? el('dl', {}, newest(f.AI_ERRORS).slice(0, 30).map((r) => el('div', {},
+          el('dt', {}, date(r.timestamp)),
+          el('dd', {}, [r.step, r.model, r.error_type].filter(Boolean).join(' · '))))) : empty('No AI problems in this period.')),
       ];
     },
   };
-
-  /* ---------- one visitor ---------- */
-
-  function fields(record, names) {
-    const list = names.filter(([k]) => record[k] !== undefined && record[k] !== '');
-    return el('dl', {}, list.map(([k, label]) => el('div', {}, el('dt', {}, label), el('dd', {}, String(record[k]).replace(/; /g, '\n')))));
-  }
-
-  function detail(id) {
-    const mine = (tab) => rows(tab).filter((r) => r.evaluation_id === id);
-    const a = mine('ASSESSMENTS')[0] || {};
-    const latest = new Map();
-    mine('ANSWERS').forEach((r) => latest.set(String(r.question_no), r));
-    const answers = [...latest.values()].sort((x, y) => Number(x.question_no) - Number(y.question_no));
-    const box = $('detail');
-    box.replaceChildren(
-      el('div', { class: 'bar' }, el('h2', {}, [a.grade, a.syllabus, a.respondent_role].filter(Boolean).join(' · ') || 'Visitor'), el('button', { type: 'button', onclick: () => box.close() }, 'Close')),
-      el('p', { class: 'muted' }, `${date(a.created_at)} ${id}`),
-      el('div', { class: 'block' }, el('h2', {}, 'Answers'), answers.length ? el('dl', {}, answers.map((r) => el('div', {},
-        el('dt', {}, `${r.question_no}. ${r.question_text || ''}`),
-        el('dd', {}, [r.answer_text || r.selected_options, r.typed_note, r.feeling && `Feeling: ${r.feeling}`].filter(Boolean).join('\n'))))) : empty('No answers saved.')),
-      ...mine('REPORTS').map((r) => el('div', { class: 'block' }, el('h2', {}, `Report (${r.language || ''})`), fields(r, [
-        ['headline', 'Headline'], ['summary_title', 'Title'], ['summary', 'Summary'], ['chain_seen', 'What is seen'], ['chain_because', 'Because'], ['chain_so', 'So'],
-        ['today_action', 'Action for today'], ['ask_child', 'Ask the child'], ['strengths', 'Strengths'], ['areas_to_improve', 'Areas to improve'], ['parent_tips', 'Parent tips'], ['roadmap', 'Roadmap']]))),
-      mine('EVENTS').length ? el('div', { class: 'block' }, el('h2', {}, 'Taps'), el('dl', {}, mine('EVENTS').map((r) => el('div', {}, el('dt', {}, date(r.timestamp)), el('dd', {}, [r.event, r.detail].filter(Boolean).join(': ')))))) : null,
-    );
-    box.querySelectorAll(':scope > :empty').forEach((n) => n.remove());
-    box.showModal();
-    box.scrollTop = 0;
-  }
 
   function render() {
     $('tip').hidden = true;
@@ -329,20 +250,13 @@
     $('view').replaceChildren(...views[view](filtered()).flat().filter(Boolean));
   }
 
-  $('lock-form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    key = $('key').value.trim();
-    open($('remember').checked);
-  });
   $('refresh').addEventListener('click', refresh);
-  $('signout').addEventListener('click', () => {
-    localStorage.removeItem(STORE);
-    location.reload();
-  });
   for (const id of ['f-range', 'f-source', 'f-campaign', 'f-test']) $(id).addEventListener('change', render);
   addEventListener('scroll', () => { $('tip').hidden = true; }, { passive: true });
   // keeps the figures fresh while the page is open and in view
-  setInterval(() => { if (data && !document.hidden && !$('detail').open) refresh(); }, 5 * 60 * 1000);
+  setInterval(() => { if (!document.hidden) refresh(); }, 5 * 60 * 1000);
 
-  if (key) open(true);
+  localStorage.removeItem('ma-dashboard-key'); // left over from the locked version
+  $('updated').textContent = 'Loading…';
+  refresh();
 })();

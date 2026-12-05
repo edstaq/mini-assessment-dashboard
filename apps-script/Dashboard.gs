@@ -1,37 +1,58 @@
 /**
- * MINI ASSESSMENT DASHBOARD: read-only data for the owner's dashboard.
+ * MINI ASSESSMENT DASHBOARD: read-only figures for the open dashboard (no access key).
+ * Anyone can call this, so only the columns listed below ever leave the sheet. Never add phone numbers,
+ * names, ticket or evaluation IDs, answers, report text, comments, notes or error details.
  * Lives in the same Apps Script project as the logger (Code.gs), which holds SPREADSHEET_ID and reply().
  * Code.gs sends requests with action "dashboard" here. Nothing in this file writes to the sheet.
- * The access key is kept in Script properties, never in code.
  */
 
-var DASHBOARD_TABS = ['JOINED', 'ASSESSMENTS', 'ANSWERS', 'REPORTS', 'LEADS', 'FEEDBACK', 'EVENTS', 'AI_ERRORS'];
+var PUBLIC_COLUMNS = {
+  JOINED: 'timestamp source campaign device',
+  ASSESSMENTS: 'created_at source campaign status respondent_role grade syllabus language focus_areas questions_answered',
+  LEADS: 'submitted_at source campaign respondent_role grade syllabus language call_status',
+  FEEDBACK: 'timestamp rating',
+  EVENTS: 'timestamp event',
+  AI_ERRORS: 'timestamp step model error_type'
+};
+// These tabs have no source or campaign of their own: it is looked up by visit, and the ID is not sent
+var TAGGED_BY_VISIT = ['FEEDBACK', 'EVENTS', 'AI_ERRORS'];
 var DASHBOARD_MAX_ROWS = 5000; // newest rows of each tab
 
-// Run once from the editor. The key then shows in Project Settings > Script properties.
-function createDashboardKey() {
-  var props = PropertiesService.getScriptProperties();
-  if (!props.getProperty('DASHBOARD_KEY')) {
-    props.setProperty('DASHBOARD_KEY', Utilities.getUuid().replace(/-/g, '').slice(0, 24));
+function dashboardReply() {
+  var cache = CacheService.getScriptCache();
+  var text = cache.get('dashboard');
+  if (!text) {
+    text = JSON.stringify(dashboardData());
+    // a short memory, so many page loads do not use up the quota the logger needs
+    if (text.length < 90000) cache.put('dashboard', text, 60);
   }
-  Logger.log('Done. Copy DASHBOARD_KEY from Project Settings > Script properties.');
+  return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.JSON);
 }
 
-function dashboardReply(body) {
-  var key = PropertiesService.getScriptProperties().getProperty('DASHBOARD_KEY');
-  if (!key || String(body.key || '') !== key) {
-    Utilities.sleep(1500); // slows down guessing
-    return reply('error', 'Wrong key');
-  }
+function dashboardData() {
   var ss = SpreadsheetApp.openById(SPREADSHEET_ID);
   var zone = ss.getSpreadsheetTimeZone();
+  var all = {};
+  Object.keys(PUBLIC_COLUMNS).forEach(function (name) { all[name] = dashboardRows(ss.getSheetByName(name), zone); });
+  var visits = {};
+  ['LEADS', 'ASSESSMENTS', 'JOINED'].forEach(function (name) {
+    all[name].forEach(function (r) { if (r.source || r.campaign) visits[r.evaluation_id] = r; });
+  });
   var tabs = {};
-  DASHBOARD_TABS.forEach(function (name) { tabs[name] = dashboardRows(ss.getSheetByName(name), zone); });
-  return ContentService.createTextOutput(JSON.stringify({
-    status: 'success',
-    generated_at: Utilities.formatDate(new Date(), zone, "yyyy-MM-dd'T'HH:mm:ss"),
-    tabs: tabs
-  })).setMimeType(ContentService.MimeType.JSON);
+  Object.keys(PUBLIC_COLUMNS).forEach(function (name) {
+    var columns = PUBLIC_COLUMNS[name].split(' ');
+    tabs[name] = all[name].map(function (r) {
+      var item = {};
+      columns.forEach(function (h) { if (r[h] !== undefined) item[h] = r[h]; });
+      if (TAGGED_BY_VISIT.indexOf(name) > -1) {
+        var visit = visits[r.evaluation_id] || {};
+        item.source = visit.source;
+        item.campaign = visit.campaign;
+      }
+      return item;
+    });
+  });
+  return { status: 'success', generated_at: Utilities.formatDate(new Date(), zone, "yyyy-MM-dd'T'HH:mm:ss"), tabs: tabs };
 }
 
 function dashboardRows(sheet, zone) {
@@ -51,9 +72,12 @@ function dashboardRows(sheet, zone) {
   }).filter(function (item) { return Object.keys(item).length > 0; });
 }
 
-// Run from the editor to confirm the sheet can be read. Logs row counts only.
+// Run from the editor to confirm the sheet can be read. Logs row counts and the columns sent out.
 function checkDashboard() {
-  var key = PropertiesService.getScriptProperties().getProperty('DASHBOARD_KEY');
-  var result = JSON.parse(dashboardReply({ key: key }).getContent());
-  Logger.log(result.status + ' ' + DASHBOARD_TABS.map(function (n) { return n + ' ' + result.tabs[n].length; }).join(', '));
+  var result = dashboardData();
+  Logger.log(result.status + ' ' + Object.keys(result.tabs).map(function (n) {
+    var columns = {};
+    result.tabs[n].forEach(function (r) { Object.keys(r).forEach(function (k) { columns[k] = 1; }); });
+    return n + ' ' + result.tabs[n].length + ' [' + Object.keys(columns).join(' ') + ']';
+  }).join(', '));
 }
