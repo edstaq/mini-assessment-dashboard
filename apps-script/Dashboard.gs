@@ -1,7 +1,8 @@
 /**
  * MINI ASSESSMENT DASHBOARD: read-only figures for the open dashboard (no access key).
- * Anyone can call this, so only the columns listed below ever leave the sheet. Never add phone numbers,
- * names, ticket or evaluation IDs, answers, report text, comments, notes or error details.
+ * Anyone can call this, so only the columns listed below ever leave the sheet, plus the LAST 4 digits of a
+ * booking's phone. Never add full numbers, names, ticket or evaluation IDs, answers, report text, comments,
+ * notes or error details.
  * Lives in the same Apps Script project as the logger (Code.gs), which holds SPREADSHEET_ID and reply().
  * Code.gs sends requests with action "dashboard" here. Nothing in this file writes to the sheet.
  */
@@ -44,6 +45,10 @@ function dashboardData() {
     tabs[name] = all[name].map(function (r) {
       var item = {};
       columns.forEach(function (h) { if (r[h] !== undefined) item[h] = r[h]; });
+      if (name === 'LEADS') {
+        var digits = String(r.phone || '').replace(/[^0-9]/g, '');
+        if (digits.length >= 8) item.phone_last4 = digits.slice(-4); // never the whole number
+      }
       if (TAGGED_BY_VISIT.indexOf(name) > -1) {
         var visit = visits[r.evaluation_id] || {};
         item.source = visit.source;

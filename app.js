@@ -206,10 +206,11 @@
     },
 
     Bookings(f) {
-      const note = card('', empty('This page is open to anyone with the link, so phone numbers are not shown. See them in the LEADS tab of the Google Sheet.'));
+      const note = card('', empty('This page is open to anyone with the link, so only the last 4 digits are shown. Full numbers are in the LEADS tab of the Google Sheet.'));
       if (!f.LEADS.length) return [note, card('', empty('No bookings in this period.'))];
       return [note, ...newest(f.LEADS).map((lead) => el('article', { class: 'card item' },
-        el('div', { class: 'top' }, el('strong', {}, [lead.grade, lead.syllabus, lead.respondent_role].filter(Boolean).join(' · ') || 'Booking'), el('span', { class: 'badge' }, lead.call_status || 'New')),
+        el('div', { class: 'top' }, el('span', { class: 'phone' }, lead.phone_last4 ? `•••••• ${lead.phone_last4}` : 'No number'), el('span', { class: 'badge' }, lead.call_status || 'New')),
+        el('div', {}, [lead.grade, lead.syllabus, lead.respondent_role].filter(Boolean).join(' · ')),
         el('div', { class: 'muted' }, [date(lead.submitted_at), `${lead.source || 'direct'} / ${lead.campaign || 'none'}`, lead.language].filter(Boolean).join(' · '))))];
     },
 

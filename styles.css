@@ -61,6 +61,7 @@ th { color: var(--ink2); font-weight: 600; }
 
 .item { display: grid; gap: .35rem; }
 .item .top { display: flex; justify-content: space-between; gap: .75rem; align-items: baseline; flex-wrap: wrap; }
+.phone { font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .badge { border: 1px solid var(--line); border-radius: 99px; padding: .05rem .55rem; font-size: .78rem; color: var(--ink2); }
 
 dl { margin: 0; display: grid; gap: .55rem; }

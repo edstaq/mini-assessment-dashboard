@@ -2,7 +2,8 @@
 
 Static results page (GitHub Pages) for the Mini Assessment. Data stays in a Google Sheet and is read
 through Google Apps Script. The page is **open to anyone with the link** (owner's choice), so the script sends
-only the columns in `PUBLIC_COLUMNS`: no phone numbers, names, IDs, answers, report text or comments.
+only the columns in `PUBLIC_COLUMNS` and the last 4 digits of a booking's phone: no full numbers, names, IDs,
+answers, report text or comments.
 
 ## Parts
 | File | Job |
